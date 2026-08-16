@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>個人隨身電子病歷 Personal Medical Record</title>
+    <style>
+        /* ==========================================
+           CSS 樣式設計 (CSS Styles)
+           ========================================== */
+        :root {
+            --primary-color: #1a5f7a;
+            --secondary-color: #86b6f6;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --border-color: #e2e8f0;
+            --alert-color: #d9534f;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        /* 頂部操作區（控制語言與列印） */
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid var(--border-color);
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .lang-select-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        select {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--primary-color);
+            background-color: #fff;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .btn-print {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        .btn-print:hover {
+            background-color: #114154;
+        }
+
+        /* 標題與個人資訊 */
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            color: var(--primary-color);
+            margin-bottom: 5px;
+            font-size: 28px;
+        }
+
+        header p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        /* 病歷區塊卡片 */
+        .section-card {
+            margin-bottom: 25px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .section-title {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 10px 15px;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            padding: 15px;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 15px;
+            padding: 15px;
+        }
+
+        .info-item {
+            margin-bottom: 8px;
+        }
+
+        .info-item strong {
+            display: block;
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 2px;
+        }
+
+        .info-item span {
+            font-size: 15px;
+            font-weight: 500;
+        }
+
+        .alert-text {
+            color: var(--alert-color);
+            font-weight: bold !important;
+        }
+
+        /* 表格樣式 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 10px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 14px;
+        }
+
+        th {
+            background-color: #f1f5f9;
+            color: #475569;
+        }
+
+        /* ==========================================
+           黑白列印專用 CSS (@media print)
+           ========================================== */
+        @media print {
+            body {
+                background-color: #fff;
+                color: #000;
+                padding: 0;
+            }
+
+            .container {
+                box-shadow: none;
+                border: none;
+                padding: 0;
+                max-width: 100%;
+            }
+
+            .controls {
+                display: none !important; /* 列印時隱藏控制按鈕 */
+            }
+
+            .section-card {
+                border: 1px solid #000;
+                page-break-inside: avoid;
+            }
+
+            .section-title {
+                background-color: #eee !important;
+                color: #000 !important;
+                border-bottom: 1px solid #000;
+            }
+
+            th {
+                background-color: #f0f0f0 !important;
+                color: #000 !important;
+            }
+
+            .alert-text {
+                color: #000 !important;
+                text-decoration: underline;
+            }
+        }
+
+        /* RWD 手機版面微調 */
+        @media (max-width: 600px) {
+            .grid-2, .grid-3 {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- 控制列 (多國語言切換 & 列印按鈕) -->
+    <div class="controls">
+        <div class="lang-select-group">
+            <label for="langSelect">Language / 語言：</label>
+            <select id="langSelect" onchange="changeLanguage(this.value)">
+                <option value="zh">繁體中文 (Chinese)</option>
+                <option value="en">English (英文)</option>
+                <option value="ja">日本語 (日文)</option>
+                <option value="ko">한국어 (韓文)</option>
+                <option value="vi">Tiếng Việt (越南文)</option>
+            </select>
+        </div>
+        <button class="btn-print" onclick="window.print()" data-key="btnPrint">列印 / 存為 PDF</button>
+    </div>
+
+    <!-- 頁頭資訊 -->
+    <header>
+        <h1 data-key="title">個人隨身電子病歷</h1>
+        <p data-key="subtitle">請在緊急醫療情況下參閱此文件</p>
+    </header>
+
+    <!-- 1. 基本資料與緊急聯絡人 -->
+    <div class="section-card">
+        <div class="section-title" data-key="secPersonal">1. 個人資料與緊急聯絡人</div>
+        <div class="grid-3">
+            <div class="info-item">
+                <strong data-key="lblFullName">姓名 / Full Name</strong>
+                <span>王大明 (Wang, Da-Ming)</span>
+            </div>
+            <div class="info-item">
+                <strong data-key="lblDOB">出生日期 / Date of Birth</strong>
+                <span>1990-05-20</span>
+            </div>
+            <div class="info-item">
+                <strong data-key="lblGender">性別 / Gender</strong>
+                <span data-key="valGender">男 (Male)</span>
+            </div>
+            <div class="info-item">
+                <strong data-key="lblPassport">護照號碼 / Passport No.</strong>
+                <span>123456789</span>
+            </div>
+            <div class="info-item">
+                <strong data-key="lblEmerContact">緊急聯絡人 / Emergency Contact</strong>
+                <span>王小美 (關係: 妻子)</span>
+            </div>
+            <div class="info-item">
+                <strong data-key="lblEmerPhone">緊急聯絡電話 / Contact Phone</strong>
+                <span>+886 912-345-678</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. 血型與過敏史 (重要指標) -->
+    <div class="section-card">
+        <div class="section-title" data-key="secAllergies">2. 血型與過敏史 (Critical Info)</div>
+        <div class="grid-2">
+            <div class="info-item">
+                <strong data-key="lblBloodType">血型 / Blood Type</strong>
+                <span class="alert-text">A 型 RH+</span>
+            </div>
+            <div class="info-item">
+                <strong data-key="lblAllergies">過敏原 / Allergies</strong>
+                <span class="alert-text" data-key="valAllergies">盤尼西林 (Penicillin)、海鮮 (Seafood)</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. 過去病史與家族病史 -->
+    <div class="section-card">
+        <div class="section-title" data-key="secHistory">3. 過去病史與家族史</div>
+        <div class="grid-2">
+            <div class="info-item">
+                <strong data-key="lblPastMedical">個人疾病史 / Past Medical History</strong>
+                <span data-key="valPastMedical">高血壓 (Hypertension)、哮喘 (Asthma)</span>
+            </div>
+            <div class="info-item">
+                <strong data-key="lblFamilyHistory">家族病史 / Family Medical History</strong>
+                <span data-key="valFamilyHistory">第二型糖尿病 (Type 2 Diabetes - 父親)</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. 手術史 -->
+    <div class="section-card">
+        <div class="section-title" data-key="secSurgery">4. 手術史</div>
+        <table>
+            <thead>
+                <tr>
+                    <th data-key="thYear">年份 / Year</th>
+                    <th data-key="thSurgeryName">手術名稱 / Procedure</th>
+                    <th data-key="thHospital">醫院/機構 / Hospital</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>2018</td>
+                    <td data-key="valSurgery1">闌尾切除術 (Appendectomy)</td>
+                    <td>台大醫院 (NTUH)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 5. 目前用藥史 -->
+    <div class="section-card">
+        <div class="section-title" data-key="secMedication">5. 目前使用藥物</div>
+        <table>
+            <thead>
+                <tr>
+                    <th data-key="thMedName">藥物名稱 / Medication</th>
+                    <th data-key="thDosage">劑量 / Dosage</th>
+                    <th data-key="thFreq">頻率 / Frequency</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Amlodipine</td>
+                    <td>5 mg</td>
+                    <td data-key="valFreq1">每日一次 (Once daily)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 6. 疫苗與主治醫師資訊 -->
+    <div class="section-card">
+        <div class="section-title" data-key="secOther">6. 疫苗紀錄與主治醫師</div>
+        <div class="grid-2">
+            <div class="info-item">
+                <strong data-key="lblVaccine">疫苗接種 / Vaccinations</strong>
+                <span data-key="valVaccine">COVID-19 (3劑), 破傷風 (Tetanus - 2021)</span>
+            </div>
+            <div class="info-item">
+                <strong data-key="lblDoctor">主治醫師 / Primary Physician</strong>
+                <span>張醫師 (Dr. Chang) - +886 2-2312-3456</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ==========================================
+   JavaScript 多國語言字典與切換邏輯
+   ========================================== */
+const i18nData = {
+    zh: {
+        btnPrint: "列印 / 存為 PDF",
+        title: "個人隨身電子病歷",
+        subtitle: "請在緊急醫療情況下參閱此文件",
+        secPersonal: "1. 個人資料與緊急聯絡人",
+        lblFullName: "姓名 / Full Name",
+        lblDOB: "出生日期 / Date of Birth",
+        lblGender: "性別 / Gender",
+        valGender: "男 (Male)",
+        lblPassport: "護照號碼 / Passport No.",
+        lblEmerContact: "緊急聯絡人 / Emergency Contact",
+        lblEmerPhone: "緊急聯絡電話 / Contact Phone",
+        secAllergies: "2. 血型與過敏史 (Critical Info)",
+        lblBloodType: "血型 / Blood Type",
+        lblAllergies: "過敏原 / Allergies",
+        valAllergies: "盤尼西林 (Penicillin)、海鮮 (Seafood)",
+        secHistory: "3. 過去病史與家族史",
+        lblPastMedical: "個人疾病史 / Past Medical History",
+        valPastMedical: "高血壓 (Hypertension)、哮喘 (Asthma)",
+        lblFamilyHistory: "家族病史 / Family Medical History",
+        valFamilyHistory: "第二型糖尿病 (Type 2 Diabetes - 父親)",
+        secSurgery: "4. 手術史",
+        thYear: "年份 / Year",
+        thSurgeryName: "手術名稱 / Procedure",
+        thHospital: "醫院/機構 / Hospital",
+        valSurgery1: "闌尾切除術 (Appendectomy)",
+        secMedication: "5. 目前使用藥物",
+        thMedName: "藥物名稱 / Medication",
+        thDosage: "劑量 / Dosage",
+        thFreq: "頻率 / Frequency",
+        valFreq1: "每日一次 (Once daily)",
+        secOther: "6. 疫苗紀錄與主治醫師",
+        lblVaccine: "疫苗接種 / Vaccinations",
+        valVaccine: "COVID-19 (3劑), 破傷風 (Tetanus - 2021)",
+        lblDoctor: "主治醫師 / Primary Physician"
+    },
+    en: {
+        btnPrint: "Print / Save as PDF",
+        title: "Personal Medical Record",
+        subtitle: "Please refer to this document in case of medical emergency",
+        secPersonal: "1. Personal Information & Emergency Contact",
+        lblFullName: "Full Name",
+        lblDOB: "Date of Birth",
+        lblGender: "Gender",
+        valGender: "Male",
+        lblPassport: "Passport No.",
+        lblEmerContact: "Emergency Contact",
+        lblEmerPhone: "Contact Phone",
+        secAllergies: "2. Blood Type & Allergies (Critical Info)",
+        lblBloodType: "Blood Type",
+        lblAllergies: "Allergies",
+        valAllergies: "Penicillin, Seafood",
+        secHistory: "3. Medical History & Family History",
+        lblPastMedical: "Past Medical History",
+        valPastMedical: "Hypertension, Asthma",
+        lblFamilyHistory: "Family Medical History",
+        valFamilyHistory: "Type 2 Diabetes (Father)",
+        secSurgery: "4. Surgical History",
+        thYear: "Year",
+        thSurgeryName: "Procedure",
+        thHospital: "Hospital / Facility",
+        valSurgery1: "Appendectomy",
+        secMedication: "5. Current Medications",
+        thMedName: "Medication Name",
+        thDosage: "Dosage",
+        thFreq: "Frequency",
+        valFreq1: "Once daily",
+        secOther: "6. Vaccinations & Primary Physician",
+        lblVaccine: "Vaccinations",
+        valVaccine: "COVID-19 (3 doses), Tetanus (2021)",
+        lblDoctor: "Primary Physician"
+    },
+    ja: {
+        btnPrint: "印刷 / PDF保存",
+        title: "個人携帯用電子カルテ",
+        subtitle: "緊急時には本資料を参照してください",
+        secPersonal: "1. 個人情報・緊急連絡先",
+        lblFullName: "氏名",
+        lblDOB: "生年月日",
+        lblGender: "性別",
+        valGender: "男性",
+        lblPassport: "旅券番号",
+        lblEmerContact: "緊急連絡先",
+        lblEmerPhone: "電話番号",
+        secAllergies: "2. 血液型・アレルギー (重要情報)",
+        lblBloodType: "血液型",
+        lblAllergies: "アレルギー",
+        valAllergies: "ペニシリン, シーフード",
+        secHistory: "3. 既往歴・家族歴",
+        lblPastMedical: "既往歴",
+        valPastMedical: "高血圧, 喘息",
+        lblFamilyHistory: "家族歴",
+        valFamilyHistory: "2型糖尿病 (父)",
+        secSurgery: "4. 手術歴",
+        thYear: "年",
+        thSurgeryName: "手術名",
+        thHospital: "病院名",
+        valSurgery1: "虫垂切除術 (Appendectomy)",
+        secMedication: "5. 服用中の薬",
+        thMedName: "薬剤名",
+        thDosage: "用量",
+        thFreq: "用法",
+        valFreq1: "1日1回",
+        secOther: "6. 予防接種歴・主治医",
+        lblVaccine: "予防接種歴",
+        valVaccine: "COVID-19 (3回), 破傷風 (2021)",
+        lblDoctor: "主治医"
+    },
+    ko: {
+        btnPrint: "인쇄 / PDF 저장",
+        title: "개인 휴대용 전자의무기록",
+        subtitle: "응급 의료 상황 시 본 문서를 참조하십시오",
+        secPersonal: "1. 인적사항 및 비상연락처",
+        lblFullName: "성명",
+        lblDOB: "생년월일",
+        lblGender: "성별",
+        valGender: "남성",
+        lblPassport: "여권번호",
+        lblEmerContact: "비상연락처",
+        lblEmerPhone: "연락처",
+        secAllergies: "2. 혈액형 및 알레르기 (중요 정보)",
+        lblBloodType: "혈액형",
+        lblAllergies: "알레르기",
+        valAllergies: "페니실린, 해산물",
+        secHistory: "3. 과거 병력 및 가족력",
+        lblPastMedical: "과거 병력",
+        valPastMedical: "고혈압, 천식",
+        lblFamilyHistory: "가족력",
+        valFamilyHistory: "제2형 당뇨병 (부)",
+        secSurgery: "4. 수술 이력",
+        thYear: "연도",
+        thSurgeryName: "수술명",
+        thHospital: "병원/기관",
+        valSurgery1: "맹장수술 (Appendectomy)",
+        secMedication: "5. 현재 복용 중인 약물",
+        thMedName: "약물명",
+        thDosage: "용량",
+        thFreq: "복용 빈도",
+        valFreq1: "1일 1회",
+        secOther: "6. 예방접종 및 주치의",
+        lblVaccine: "예방접종",
+        valVaccine: "COVID-19 (3회), 파상풍 (2021)",
+        lblDoctor: "주치의"
+    },
+    vi: {
+        btnPrint: "In / Lưu thành PDF",
+        title: "Hồ Sơ Y Tế Cá Nhân",
+        subtitle: "Vui lòng tham khảo tài liệu này trong trường hợp khẩn cấp",
+        secPersonal: "1. Thông Tin Cá Nhân & Liên Hệ Khẩn Cấp",
+        lblFullName: "Họ và Tên",
+        lblDOB: "Ngày Sinh",
+        lblGender: "Giới Tính",
+        valGender: "Nam",
+        lblPassport: "Số Hộ Chiếu",
+        lblEmerContact: "Lượt Liên Hệ Khẩn Cấp",
+        lblEmerPhone: "Số Điện Thoại",
+        secAllergies: "2. Nhóm Máu & Dị Ứng (Thông Tin Quan Trọng)",
+        lblBloodType: "Nhóm Máu",
+        lblAllergies: "Dị Ứng",
+        valAllergies: "Penicillin, Hải Sản",
+        secHistory: "3. Tiền Sử Bệnh & Tiền Sử Gia Đình",
+        lblPastMedical: "Tiền Sử Bệnh Lý",
+        valPastMedical: "Cao Huyết Áp, Hen Suyễn",
+        lblFamilyHistory: "Tiền Sử Gia Đình",
+        valFamilyHistory: "Bệnh Tiểu Đường Tuýp 2 (Cha)",
+        secSurgery: "4. Tiền Sử Phẫu Thuật",
+        thYear: "Năm",
+        thSurgeryName: "Tên Phẫu Thuật",
+        thHospital: "Bệnh Viện",
+        valSurgery1: "Cắt Ruột Thừa (Appendectomy)",
+        secMedication: "5. Thuốc Đang Sử Dụng",
+        thMedName: "Tên Thuốc",
+        thDosage: "Liều Lượng",
+        thFreq: "Tần Suất",
+        valFreq1: "1 lần/ngày",
+        secOther: "6. Lịch Sử Tiêm Chủng & Bác Sĩ Điều Trị",
+        lblVaccine: "Tiêm Chủng",
+        valVaccine: "COVID-19 (3 mũi), Uốn Ván (2021)",
+        lblDoctor: "Bác Sĩ Điều Trị"
+    }
+};
+
+function changeLanguage(lang) {
+    const elements = document.querySelectorAll('[data-key]');
+    elements.forEach(element => {
+        const key = element.getAttribute('data-key');
+        if (i18nData[lang] && i18nData[lang][key]) {
+            element.innerText = i18nData[lang][key];
+        }
+    });
+}
+</script>
+
+</body>
+</html>
